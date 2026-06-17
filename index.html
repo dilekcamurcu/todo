@@ -7,8 +7,33 @@
   <link rel="stylesheet" href="style.css">
 </head>
 <body>
-  <main class="app">
-    <h1>Yapılacaklar</h1>
+  <!-- Giriş / Kayıt ekranı (çıkış yapıldığında görünür) -->
+  <main class="app auth-card" id="auth-view" hidden>
+    <h1 id="auth-title">Giriş Yap</h1>
+
+    <form id="auth-form" class="auth-form">
+      <input type="email" id="auth-email" placeholder="E-posta" autocomplete="email" required>
+      <input type="password" id="auth-password" placeholder="Şifre (en az 6 karakter)" autocomplete="current-password" minlength="6" required>
+      <button type="submit" id="auth-submit">Giriş Yap</button>
+    </form>
+
+    <p class="auth-error" id="auth-error"></p>
+
+    <p class="auth-switch">
+      <span id="auth-switch-text">Hesabın yok mu?</span>
+      <button type="button" id="auth-switch-btn">Kaydol</button>
+    </p>
+  </main>
+
+  <!-- Görev uygulaması (giriş yapıldığında görünür) -->
+  <main class="app" id="todo-view" hidden>
+    <div class="topbar">
+      <h1>Yapılacaklar</h1>
+      <div class="user-box">
+        <span id="user-email"></span>
+        <button id="logout-btn" class="logout">Çıkış</button>
+      </div>
+    </div>
 
     <form id="todo-form" class="todo-form">
       <input

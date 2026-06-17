@@ -1,6 +1,21 @@
 const { createClient } = supabase;
 const db = createClient(window.SUPABASE_URL, window.SUPABASE_KEY);
 
+// --- Auth elemanları ---
+const authView = document.getElementById("auth-view");
+const todoView = document.getElementById("todo-view");
+const authForm = document.getElementById("auth-form");
+const authEmail = document.getElementById("auth-email");
+const authPassword = document.getElementById("auth-password");
+const authSubmit = document.getElementById("auth-submit");
+const authTitle = document.getElementById("auth-title");
+const authError = document.getElementById("auth-error");
+const authSwitchText = document.getElementById("auth-switch-text");
+const authSwitchBtn = document.getElementById("auth-switch-btn");
+const userEmailEl = document.getElementById("user-email");
+const logoutBtn = document.getElementById("logout-btn");
+
+// --- Todo elemanları ---
 const form = document.getElementById("todo-form");
 const input = document.getElementById("todo-input");
 const list = document.getElementById("todo-list");
@@ -10,6 +25,89 @@ const filterButtons = document.querySelectorAll(".filter");
 
 let todos = [];
 let filter = "all";
+let mode = "login"; // "login" | "signup"
+let realtimeChannel = null;
+
+/* ----------------------- Kimlik Doğrulama ----------------------- */
+
+authSwitchBtn.addEventListener("click", () => {
+  mode = mode === "login" ? "signup" : "login";
+  authError.textContent = "";
+  if (mode === "signup") {
+    authTitle.textContent = "Kaydol";
+    authSubmit.textContent = "Kaydol";
+    authSwitchText.textContent = "Zaten hesabın var mı?";
+    authSwitchBtn.textContent = "Giriş Yap";
+  } else {
+    authTitle.textContent = "Giriş Yap";
+    authSubmit.textContent = "Giriş Yap";
+    authSwitchText.textContent = "Hesabın yok mu?";
+    authSwitchBtn.textContent = "Kaydol";
+  }
+});
+
+authForm.addEventListener("submit", async (e) => {
+  e.preventDefault();
+  authError.textContent = "";
+  authSubmit.disabled = true;
+
+  const email = authEmail.value.trim();
+  const password = authPassword.value;
+
+  const { error } =
+    mode === "signup"
+      ? await db.auth.signUp({ email, password })
+      : await db.auth.signInWithPassword({ email, password });
+
+  authSubmit.disabled = false;
+
+  if (error) {
+    authError.textContent = cevirHata(error.message);
+    return;
+  }
+  authForm.reset();
+  // onAuthStateChange ekranı otomatik değiştirir
+});
+
+logoutBtn.addEventListener("click", async () => {
+  await db.auth.signOut();
+});
+
+function cevirHata(msg) {
+  if (/Invalid login credentials/i.test(msg)) return "E-posta veya şifre hatalı.";
+  if (/already registered/i.test(msg)) return "Bu e-posta zaten kayıtlı.";
+  if (/at least 6/i.test(msg)) return "Şifre en az 6 karakter olmalı.";
+  return msg;
+}
+
+// Oturum durumunu dinle ve ekranı güncelle
+db.auth.onAuthStateChange((_event, session) => {
+  if (session) {
+    showApp(session.user);
+  } else {
+    showAuth();
+  }
+});
+
+function showAuth() {
+  if (realtimeChannel) {
+    db.removeChannel(realtimeChannel);
+    realtimeChannel = null;
+  }
+  todos = [];
+  todoView.hidden = true;
+  authView.hidden = false;
+}
+
+function showApp(user) {
+  authView.hidden = true;
+  todoView.hidden = false;
+  userEmailEl.textContent = user.email;
+  subscribeRealtime();
+  load();
+}
+
+/* ----------------------- Görevler ----------------------- */
 
 async function load() {
   const { data, error } = await db
@@ -17,10 +115,7 @@ async function load() {
     .select("*")
     .order("created_at", { ascending: false });
 
-  if (error) {
-    showError("Görevler yüklenemedi: " + error.message);
-    return;
-  }
+  if (error) return showError("Görevler yüklenemedi: " + error.message);
   todos = data;
   render();
 }
@@ -76,6 +171,7 @@ function render() {
 }
 
 async function addTodo(text) {
+  // user_id veritabanında auth.uid() ile otomatik atanır
   const { error } = await db.from("todos").insert({ text });
   if (error) return showError("Eklenemedi: " + error.message);
   await load();
@@ -120,9 +216,10 @@ filterButtons.forEach((btn) => {
   });
 });
 
-// Başka bir cihaz/sekme değişiklik yaptığında otomatik güncelle
-db.channel("todos-changes")
-  .on("postgres_changes", { event: "*", schema: "public", table: "todos" }, load)
-  .subscribe();
-
-load();
+function subscribeRealtime() {
+  if (realtimeChannel) return;
+  realtimeChannel = db
+    .channel("todos-changes")
+    .on("postgres_changes", { event: "*", schema: "public", table: "todos" }, load)
+    .subscribe();
+}
