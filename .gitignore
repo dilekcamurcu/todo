@@ -1,1 +1,9 @@
 .DS_Store
+
+# Supabase yerel dosyaları ve gizli bilgiler
+.supabase-secret.txt
+supabase/.branches
+supabase/.temp
+
+# Claude Code yerel ayarlar
+.claude/
